@@ -1,14 +1,44 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchFrontDeskToday, fetchProperties, isBackendConfigured } from "./api/frontDesk";
+import {
+   acceptFrontDeskInvite,
+   fetchFrontDeskToday,
+   fetchProperties,
+   isBackendConfigured,
+   loginUser,
+   updateFrontDeskSettings,
+} from "./api/frontDesk";
 import Sidebar from "./layout/Sidebar";
 import TopBar from "./layout/TopBar";
 import TodayView from "./layout/TodayView";
 import CheckInView from "./layout/CheckInView";
 import RoomsView from "./layout/RoomsView";
 import BookingsView from "./layout/BookingsView";
+import ReceptionistSettingsView from "./layout/ReceptionistSettingsView";
+import LoginPage from "./Pages/LoginPage";
+import RegisterPage from "./Pages/RegisterPage";
+import ForgotPassword from "./PasswordRecovery/ForgotPassword";
+import ResetPasswordPage from "./PasswordRecovery/ResetPasswordPage";
+import PasswordUpdatedPage from "./PasswordRecovery/PasswordUpdatedPage";
 import { INITIAL_DASHBOARD, INITIAL_PROPERTIES } from "./data/frontDeskData";
+import { INITIAL_RECEPTIONIST_SETTINGS } from "./data/receptionistSettingsData";
 
 export default function App() {
+   const inviteParam =
+      typeof window !== "undefined"
+         ? new URLSearchParams(window.location.search).get("invite")
+         : null;
+
+   const [session, setSession] = useState(null);
+   const [authPage, setAuthPage] = useState(
+      inviteParam ? "front-desk-invite" : "login"
+   );
+
+   // Forgot & Reset Password state
+   const [resetIdentifier, setResetIdentifier] = useState("");
+   const [resetLoading, setResetLoading] = useState(false);
+   const [resetError, setResetError] = useState("");
+
+   // Front Desk Dashboard state
    const [open, setOpen] = useState(false);
    const [properties, setProperties] = useState(INITIAL_PROPERTIES);
    const [propertyIndex, setPropertyIndex] = useState(0);
@@ -23,6 +53,41 @@ export default function App() {
    const toggleRef = useRef(null);
    const closeRef = useRef(null);
    const opened = useRef(false);
+
+   const currentProperty = properties[propertyIndex] ?? INITIAL_PROPERTIES[0];
+
+   // Open Forgot Password from LoginPage
+   const handleForgotPassword = ({ identifier }) => {
+      setResetIdentifier(identifier || "");
+      setResetError("");
+      setAuthPage("forgot");
+   };
+
+   // Submit Forgot Password request -> ResetPasswordPage
+   const handleForgotSubmit = async (identifier, setSuccessMsg) => {
+      setResetLoading(true);
+      setResetError("");
+      setResetIdentifier(identifier || "");
+
+      try {
+         // Connect your forgot-password API call here if needed.
+         setSuccessMsg(
+            "Reset link verified. Continue to create a new password."
+         );
+         setAuthPage("reset-password");
+      } catch (error) {
+         setResetError(error?.message || "Unable to process your request.");
+      } finally {
+         setResetLoading(false);
+      }
+   };
+
+   // Create New Password -> PasswordUpdatedPage
+   const handleCreateNewPassword = async ({ identifier, password }) => {
+      // Connect your reset-password API endpoint here if needed.
+      console.log("Password reset for:", identifier, password);
+      setAuthPage("password-updated");
+   };
 
    useEffect(() => {
       document.documentElement.classList.toggle("overflow-hidden", open);
@@ -42,10 +107,8 @@ export default function App() {
       };
    }, [open]);
 
-   const currentProperty = properties[propertyIndex] ?? INITIAL_PROPERTIES[0];
-
    useEffect(() => {
-      if (!isBackendConfigured()) return undefined;
+      if (!session || !isBackendConfigured()) return undefined;
 
       const controller = new AbortController();
       fetchProperties(controller.signal)
@@ -62,9 +125,11 @@ export default function App() {
          });
 
       return () => controller.abort();
-   }, [reloadToken]);
+   }, [session, reloadToken]);
 
    useEffect(() => {
+      if (!session) return undefined;
+
       if (!isBackendConfigured()) {
          setDashboard(INITIAL_DASHBOARD);
          setLoading(false);
@@ -103,7 +168,96 @@ export default function App() {
          clearTimeout(timer);
          controller.abort();
       };
-   }, [currentProperty?.id, search, reloadToken]);
+   }, [session, currentProperty?.id, search, reloadToken]);
+
+   // ===================================
+   // AUTHENTICATION PAGES
+   // ===================================
+
+   if (!session) {
+      if (authPage === "front-desk-invite") {
+         return (
+            <RegisterPage
+               inviteToken={inviteParam || ""}
+               onBackToLogin={() => setAuthPage("login")}
+               onAcceptInvite={async (invitePayload) => {
+                  const authSession = isBackendConfigured()
+                     ? await acceptFrontDeskInvite(invitePayload)
+                     : invitePayload;
+
+                  setSession(authSession);
+                  setAuthPage("login");
+                  setActiveNav("today");
+                  setSearch("");
+               }}
+            />
+         );
+      }
+
+      if (authPage === "forgot") {
+         return (
+            <ForgotPassword
+               initialIdentifier={resetIdentifier}
+               onBack={() => {
+                  setAuthPage("login");
+                  setResetError("");
+               }}
+               onSubmit={handleForgotSubmit}
+               onOpenResetPassword={() => setAuthPage("reset-password")}
+               loading={resetLoading}
+               error={resetError}
+            />
+         );
+      }
+
+      if (authPage === "reset-password") {
+         return (
+            <ResetPasswordPage
+               identifier={resetIdentifier}
+               onResetPassword={handleCreateNewPassword}
+               onBackToLogin={() => {
+                  setAuthPage("login");
+                  setResetError("");
+               }}
+            />
+         );
+      }
+
+      if (authPage === "password-updated") {
+         return (
+            <PasswordUpdatedPage
+               onGoToLogin={() => {
+                  setAuthPage("login");
+                  setResetError("");
+               }}
+               onSecureAccount={() => {
+                  setAuthPage("login");
+                  setResetError("");
+               }}
+            />
+         );
+      }
+
+      return (
+         <LoginPage
+            onLogin={async (credentials) => {
+               const authSession = isBackendConfigured()
+                  ? await loginUser(credentials)
+                  : credentials;
+               setSession(authSession);
+               setAuthPage("login");
+               setActiveNav("today");
+               setSearch("");
+            }}
+            onForgotPassword={handleForgotPassword}
+            onOpenFrontDeskInvite={() => setAuthPage("front-desk-invite")}
+         />
+      );
+   }
+
+   // ===================================
+   // FRONT DESK DASHBOARD
+   // ===================================
 
    return (
       <div id="sb-app" className="flex min-h-dvh bg-[#f5f7fb] text-slate-900">
@@ -114,15 +268,16 @@ export default function App() {
             properties={properties}
             propertyIndex={propertyIndex}
             setPropertyIndex={setPropertyIndex}
+            onSelectProperty={setPropertyIndex}
             activeNav={activeNav}
             setActiveNav={setActiveNav}
             onSelectNav={setActiveNav}
-            onSelectProperty={setPropertyIndex}
          />
 
          <main className="flex min-w-0 flex-1 flex-col bg-[#f5f7fb]">
             <TopBar
                toggleRef={toggleRef}
+               open={open}
                setOpen={setOpen}
                search={search}
                setSearch={setSearch}
@@ -169,6 +324,22 @@ export default function App() {
                      onNavigate={setActiveNav}
                      onRefresh={() => setReloadToken((n) => n + 1)}
                      onNotice={setApiNotice}
+                  />
+               )}
+
+               {activeNav === "settings" && (
+                  <ReceptionistSettingsView
+                     currentProperty={currentProperty}
+                     initialSettings={INITIAL_RECEPTIONIST_SETTINGS}
+                     onSaveSettings={
+                        isBackendConfigured()
+                           ? (payload) =>
+                                updateFrontDeskSettings({
+                                   propertyId: currentProperty.id,
+                                   payload,
+                                })
+                           : undefined
+                     }
                   />
                )}
             </div>

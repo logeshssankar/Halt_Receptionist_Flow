@@ -106,3 +106,64 @@ export function triggerAttentionAction(id, action) {
       body: JSON.stringify({ action }),
    });
 }
+
+export function fetchFrontDeskSettings({ propertyId, signal }) {
+   const params = new URLSearchParams();
+   if (propertyId) params.set("propertyId", String(propertyId));
+   const qs = params.toString();
+   return request(`/front-desk/settings${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function updateFrontDeskSettings({ propertyId, payload }) {
+   return request("/front-desk/settings", {
+      method: "PUT",
+      body: JSON.stringify({ propertyId, ...payload }),
+   });
+}
+
+
+export function isAuthBackendConfigured() {
+   return Boolean(API_BASE);
+}
+
+async function authRequest(path, options = {}) {
+   if (!API_BASE) {
+      throw new Error("Backend API URL is not configured.");
+   }
+
+   const res = await fetch(`${API_BASE}${path}`, {
+      headers: {
+         "Content-Type": "application/json",
+         ...(options.headers || {}),
+      },
+      ...options,
+   });
+
+   if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(text || `Authentication failed (${res.status})`);
+   }
+
+   return res.status === 204 ? null : res.json();
+}
+
+export function loginUser(payload) {
+   return authRequest("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+   });
+}
+
+export function requestPasswordReset(payload) {
+   return authRequest("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+   });
+}
+
+export function acceptFrontDeskInvite(payload) {
+   return request("/auth/front-desk/accept-invite", {
+      method: "POST",
+      body: JSON.stringify(payload),
+   });
+}
