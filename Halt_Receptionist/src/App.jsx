@@ -33,6 +33,14 @@ export default function App() {
       inviteParam ? "front-desk-invite" : "login"
    );
 
+   // Logout handler
+   const handleLogout = () => {
+   setSession(null);
+   setAuthPage("login");
+   setSearch("");
+   setOpen(false);
+};
+
    // Forgot & Reset Password state
    const [resetIdentifier, setResetIdentifier] = useState("");
    const [resetLoading, setResetLoading] = useState(false);
@@ -270,6 +278,7 @@ export default function App() {
             setPropertyIndex={setPropertyIndex}
             onSelectProperty={setPropertyIndex}
             activeNav={activeNav}
+            onLogout={handleLogout}
             setActiveNav={setActiveNav}
             onSelectNav={setActiveNav}
          />

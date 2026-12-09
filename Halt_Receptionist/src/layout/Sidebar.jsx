@@ -12,6 +12,7 @@ export default function Sidebar({
    onSelectProperty,
    setPropertyIndex,
    activeNav,
+   onLogout,
    onSelectNav,
    setActiveNav,
 }) {
@@ -233,6 +234,30 @@ export default function Sidebar({
                         Front desk · shift 08-16
                      </div>
                   </div>
+                  {onLogout && (
+         <button
+            type="button"
+            onClick={onLogout}
+            title="Log out"
+            aria-label="Log out"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#9cb0d1] transition-colors hover:bg-[#1d3970] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f48a20]"
+         >
+            <svg
+               className="size-4"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               strokeWidth="1.8"
+               strokeLinecap="round"
+               strokeLinejoin="round"
+               aria-hidden="true"
+            >
+               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+               <polyline points="16 17 21 12 16 7" />
+               <line x1="21" x2="9" y1="12" y2="12" />
+            </svg>
+         </button>
+      )}
                </div>
             </div>
          </aside>
